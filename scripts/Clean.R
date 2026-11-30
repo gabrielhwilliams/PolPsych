@@ -49,7 +49,7 @@ dat <- dat |>
 freq <- dat[["F_INTFREQ"]]
 dat <- dat |>
   mutate(
-    internet_freq = ifelse(freq %in% 1:5, freq, NA)
+    internet_freq = ifelse(freq %in% 1:5, 6 - freq, NA)
   )
 
 ### identification 0 = republican 1 = dem
