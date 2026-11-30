@@ -1,0 +1,4 @@
+pair,r,se,t,p,sig_017
+internet_freq x avg_perceived_accuracy,-0.007,0.027,-0.248,0.8045231427867696,FALSE
+internet_freq x avg_uniqueness,-0.018,0.026,-0.676,0.4992716289811484,FALSE
+avg_perceived_accuracy x avg_uniqueness,0.023,0.025,0.91,0.36300201388986275,FALSE

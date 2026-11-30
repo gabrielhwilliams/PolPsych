@@ -185,3 +185,29 @@ platform_acc_models <- map(sites, function(s) {
 
 lapply(platform_acc_models, summ, digits = 3)
 
+cor_table <- bind_rows(
+  weighted_cor("internet_freq", "avg_perceived_accuracy", des), # H1b
+  weighted_cor("internet_freq", "avg_uniqueness", des),         # H1c
+  weighted_cor("avg_perceived_accuracy", "avg_uniqueness", des) # H3a
+)
+
+ttest_table <- bind_rows(
+  weighted_ttest("avg_perceived_accuracy", des), # H2a
+  weighted_ttest("avg_uniqueness", des)          # H2b
+)
+
+library(modelsummary)
+library(flextable)
+
+dir.create("output", showWarnings = FALSE)
+
+write_csv(cor_table, "output/correlations.csv")
+write_csv(ttest_table, "output/ttests.csv")
+
+modelsummary(
+  list("Perceived Accuracy (H4a)" = mod_h4a, "Perceived Uniqueness (H4b)" = mod_h4b),
+  stars = c("*" = .025, "**" = .01, "***" = .001),
+  statistic = "({std.error}) [{conf.low}, {conf.high}]",
+  gof_map = c("nobs", "r.squared"),
+  output = "output/regression_tables.html"
+)
