@@ -78,7 +78,7 @@ dat <- dat |>
                      levels = 1:5,
                      labels = c("White", "Black", "Asian", "Mixed", "OtherRace")),
     
-    educ    = case_when(F_EDUCCAT %in% 1:3 ~ F_EDUCCAT,
+    educ    = case_when(F_EDUCCAT %in% 1:3 ~ 4 - F_EDUCCAT,
                         .default = NA_real_)
   )
 
