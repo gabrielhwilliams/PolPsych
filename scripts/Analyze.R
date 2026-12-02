@@ -1,19 +1,11 @@
-# ==============================================================================
-# ANALYSIS SCRIPT (Builds directly on clean_data/atp_w144_clean.rds)
-# ==============================================================================
 library(tidyverse)
 library(survey)       # Weighted descriptives, correlations, t-tests, GLMs
 library(jtools)       # Regression summaries & R-squared
 library(interactions) # Simple slopes probing (PROCESS Model 1 equivalent)
 library(lavaan)       # Exploratory mediation (PROCESS Model 4 equivalent)
 
-# Load your cleaned dataset
 dat <- readRDS("clean_data/atp_w144_clean.rds")
 
-# ==============================================================================
-# 1. MISSING DATA SUMMARY, LISTWISE EXCLUSIONS & OUTLIERS
-# ==============================================================================
-# Convert age_cat to numeric (1-4) so it can be mean-centered per your H4 plan
 dat <- dat |>
   mutate(age_num = as.numeric(age_cat))
 
@@ -22,13 +14,11 @@ analysis_vars <- c(
   "identification", "age_num", "gender", "educ", "race", "WEIGHT_W144"
 )
 
-# % missing across study variables
 dat |>
   summarise(across(all_of(analysis_vars), ~ round(mean(is.na(.)) * 100, 1))) |>
   pivot_longer(everything(), names_to = "variable", values_to = "pct_missing") |>
   print()
 
-# Listwise deletion (excludes non-social media news users, non-partisans, & missing covariates)
 dat_complete <- dat |>
   drop_na(all_of(analysis_vars))
 
@@ -45,9 +35,6 @@ dat_clean <- dat_complete |>
 cat("Outliers removed (|z| > 2.5):", nrow(dat_complete) - nrow(dat_clean), "\n")
 cat("Final Analytic N:", nrow(dat_clean), "\n")
 
-# ==============================================================================
-# 2. MEAN-CENTERING & SURVEY WEIGHT DESIGN
-# ==============================================================================
 des_pre <- svydesign(ids = ~1, weights = ~WEIGHT_W144, data = dat_clean)
 
 w_mean_freq <- as.numeric(svymean(~internet_freq, des_pre))
@@ -67,15 +54,6 @@ des <- svydesign(ids = ~1, weights = ~WEIGHT_W144, data = dat_clean)
 # ==============================================================================
 # 3. CONFIRMATORY ANALYSES
 # ==============================================================================
-
-# ------------------------------------------------------------------------------
-# H1a: Descriptive Statistics for Perceived Usefulness
-# (Replace `USEFULNESS_VAR` with your exact column name in `dat`)
-# ------------------------------------------------------------------------------
-# svymean(~USEFULNESS_VAR, des, na.rm = TRUE)
-# sqrt(svyvar(~USEFULNESS_VAR, des, na.rm = TRUE))
-# prop.table(svytable(~USEFULNESS_VAR, des))
-# svyhist(~USEFULNESS_VAR, des, main = "Weighted Distribution: Perceived Usefulness")
 
 # ------------------------------------------------------------------------------
 # H1b, H1c, H3a: Weighted Pearson Correlations (Bonferroni alpha = .017)
@@ -151,25 +129,6 @@ sim_slopes(mod_h4b, pred = identification, modx = internet_freq_c, jnplot = FALS
 # 4. EXPLORATORY ANALYSES
 # ==============================================================================
 
-# 4a. Parallel Mediation (PROCESS Model 4 equivalent)
-# Uncomment and replace `USEFULNESS_VAR` once mapped:
-#
-# med_syntax <- '
-#   avg_perceived_accuracy ~ a1 * internet_freq_c + age_c + educ_c
-#   avg_uniqueness         ~ a2 * internet_freq_c + age_c + educ_c
-#   USEFULNESS_VAR         ~ b1 * avg_perceived_accuracy + b2 * avg_uniqueness + c_prime * internet_freq_c + age_c + educ_c
-#
-#   avg_perceived_accuracy ~~ avg_uniqueness
-#
-#   ind_accuracy   := a1 * b1
-#   ind_uniqueness := a2 * b2
-#   total_indirect := ind_accuracy + ind_uniqueness
-#   total_effect   := c_prime + total_indirect
-# '
-# fit_med <- sem(med_syntax, data = dat_clean, sampling.weights = "WEIGHT_W144")
-# summary(fit_med, standardized = TRUE, ci = TRUE)
-
-# 4b. Platform-Specific Regressions (Using platform-specific block weights)
 sites <- c("FB", "IG", "XT", "TT")
 
 platform_acc_models <- map(sites, function(s) {
@@ -211,3 +170,72 @@ modelsummary(
   gof_map = c("nobs", "r.squared"),
   output = "output/regression_tables.html"
 )
+
+library(interactions)
+library(ggplot2)
+
+dat_clean <- dat_clean |>
+  mutate(
+    party_label = factor(identification, levels = c(0, 1), labels = c("Republican / Lean Rep", "Democrat / Lean Dem"))
+  )
+
+des <- svydesign(ids = ~1, weights = ~WEIGHT_W144, data = dat_clean)
+
+mod_h4a_plot <- svyglm(
+  avg_perceived_accuracy ~ internet_freq_c * party_label + age_c + gender + educ_c + race,
+  design = des
+)
+
+mod_h4b_plot <- svyglm(
+  avg_uniqueness ~ internet_freq_c * party_label + age_c + gender + educ_c + race,
+  design = des
+)
+
+# ------------------------------------------------------------------------------
+# Plot H4a: Perceived Accuracy
+# ------------------------------------------------------------------------------
+p_h4a <- interact_plot(
+  model = mod_h4a_plot,
+  pred = internet_freq_c,
+  modx = party_label,
+  interval = TRUE,               # Adds 95% confidence ribbons
+  int.type = "confidence",
+  colors = c("#C0392B", "#2980B9"), # Red for Rep, Blue for Dem
+  x.label = "Internet Use Frequency (Mean-Centered)",
+  y.label = "Predicted Perceived Accuracy (1–5)",
+  legend.main = "Party Identification"
+) +
+  labs(
+    title = "Moderating Effect of Use Frequency on Perceived News Accuracy (H4a)",
+    subtitle = "Weighted OLS regression controlling for age, gender, education, and race (95% CIs)"
+  ) +
+  theme_classic(base_size = 12) +
+  theme(legend.position = "bottom")
+
+print(p_h4a)
+ggsave("output/h4a_interaction_plot.png", plot = p_h4a, width = 8, height = 5.5, dpi = 300)
+
+# ------------------------------------------------------------------------------
+# Plot H4b: Perceived Uniqueness
+# ------------------------------------------------------------------------------
+p_h4b <- interact_plot(
+  model = mod_h4b_plot,
+  pred = internet_freq_c,
+  modx = party_label,
+  interval = TRUE,
+  int.type = "confidence",
+  colors = c("#C0392B", "#2980B9"),
+  x.label = "Internet Use Frequency (Mean-Centered)",
+  y.label = "Predicted Perceived Uniqueness (1–3)",
+  legend.main = "Party Identification"
+) +
+  labs(
+    title = "Moderating Effect of Use Frequency on Perceived News Uniqueness (H4b)",
+    subtitle = "Weighted OLS regression controlling for age, gender, education, and race (95% CIs)"
+  ) +
+  theme_classic(base_size = 12) +
+  theme(legend.position = "bottom")
+
+print(p_h4b)
+ggsave("output/h4b_interaction_plot.png", plot = p_h4b, width = 8, height = 5.5, dpi = 300)
+

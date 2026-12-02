@@ -85,39 +85,3 @@ dat <- dat |>
 saveRDS(dat, "clean_data/atp_w144_clean.rds")        # recommended for your own analysis
 write_csv(dat, "clean_data/atp_w144_clean.csv")  
 
-# 
-# names(dat) |> str_subset("WEIGHT")   # codebook name is probably WEIGHT_W144
-# summary(dat$WEIGHT_W144) 
-# 
-# w <- dat$WEIGHT_W144[!is.na(dat$avg_perceived_accuracy)]
-# sum(w)^2 / sum(w^2) 
-# wts <- c("WEIGHT_W144_FB", "WEIGHT_W144_IG", "WEIGHT_W144_XT", "WEIGHT_W144_TT")
-# 
-# summary(dat[wts])                          # NA counts show who wasn't in each block
-# colSums(!is.na(dat[wts]))                  # people with a nonmissing weight per block
-# colSums(dat[wts] > 0, na.rm = TRUE)        # people with a positive weight per block
-# table(rowSums(!is.na(dat[wts]))) 
-# 
-# for (s in c("FB", "IG", "XT", "TT")) {
-#   cat("\n", s, "\n")
-#   print(table(has_weight = !is.na(dat[[paste0("WEIGHT_W144_", s)]]),
-#               rated      = dat[[paste0(s, "ACC_W144")]] %in% 1:5))
-# }
-# 
-# models <- list()
-# 
-# for (s in c("FB", "IG", "XT", "TT")) {
-#   d <- dat |>
-#     mutate(acc = .data[[paste0(s, "_acc")]],
-#            w   = .data[[paste0("WEIGHT_W144_", s)]]) |>
-#     filter(!is.na(w))                                   # in the block (weight is defined)
-#   
-#   des_s <- svydesign(ids = ~1, weights = ~w, data = d)
-#   des_s <- subset(des_s, !is.na(acc))                   # then restrict to people with a rating
-#   
-#   models[[s]] <- svyglm(acc ~ identification + age_cat + gender + educ + race,
-#                         design = des_s)
-# }
-# 
-# lapply(models, summary)
-
